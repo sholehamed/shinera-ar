@@ -1,0 +1,25 @@
+name: AR CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.mjs && node --check yolo.mjs && node --check server.mjs
+      - run: npm test
+      - run: docker build -t shinera-ar-ci .
+      - name: Container smoke test
+        run: |
+          docker run -d --name ar-ci -p 8080:80 shinera-ar-ci
+          trap 'docker rm -f ar-ci' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:8080/health
+          curl -fsS http://localhost:8080/ | grep -q 'Shinera Nail YOLO Lab'
+          curl -fsSI http://localhost:8080/app.mjs | grep -i 'content-type: application/javascript'
