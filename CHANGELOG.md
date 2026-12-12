@@ -11,3 +11,10 @@
 - Automatically read fixed square ONNX model input size (including 768x768); lock selector for fixed exports, allow dynamic size selection.
 - Preview camera image before inference so a runtime error does not leave a blank canvas.
 - Added regression tests for fixed, dynamic and invalid ONNX input metadata.
+
+## V0.5.0 — Browser performance experiment
+- Auto WebGPU session with explicit WASM fallback on initialization or inference failure; selectable CPU-only mode (reload model after switching).
+- Cross-origin isolation headers enable up to four WASM threads on supported browsers.
+- Reuse model input array and restrict mask rasterization/blending to nail bounding boxes; cache masks when changing color.
+- Separate preprocessing, inference, decoding and render timing; reported max FPS excludes camera scheduling overhead.
+- Same fixed input resolution and model weights; acceleration and real mobile speed still require device verification.

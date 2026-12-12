@@ -43,3 +43,5 @@ jobs:
           fi
           curl -fsS http://localhost:8080/ | grep -q 'Shinera Nail YOLO Lab'
           curl -fsSI http://localhost:8080/app.mjs | grep -i 'content-type: application/javascript'
+          curl -fsSI http://localhost:8080/ | grep -i 'cross-origin-opener-policy: same-origin'
+          curl -fsSI http://localhost:8080/ | grep -i 'cross-origin-embedder-policy: require-corp'
