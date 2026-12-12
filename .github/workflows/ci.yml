@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.mjs && node --check yolo.mjs && node --check server.mjs
+      - run: node --check app.mjs && node --check yolo.mjs && node --check server.mjs && node --check segmentation.mjs && node --check lite.mjs && node --check lite-config.mjs
       - run: npm test
       - run: docker build -t shinera-ar-ci .
       - name: Container smoke test
