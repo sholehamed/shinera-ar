@@ -12,3 +12,29 @@ export function decode(pred,proto,geo,conf=.35,nms=.45){
  return keep.map(h=>{const mask=new Float32Array(ph*pw);for(let k=0;k<m;k++){const v=h.coeff[k],offset=k*ph*pw;for(let j=0;j<mask.length;j++)mask[j]+=v*proto.data[offset+j];}return {...h,mask,ph,pw};});
 }
 export function rasterize(hit,geo,w,h,threshold=.5){const out=new Uint8ClampedArray(w*h),{mask,ph,pw}=hit,logit=Math.log(threshold/(1-threshold));for(let y=0;y<h;y++){const iy=geo.y+(y+.5)*geo.rh/h;if(iy<hit.y1||iy>=hit.y2)continue;const py=Math.max(0,Math.min(ph-1,iy/geo.size*ph-.5)),y0=Math.floor(py),y1=Math.min(ph-1,y0+1),dy=py-y0;for(let x=0;x<w;x++){const ix=geo.x+(x+.5)*geo.rw/w;if(ix<hit.x1||ix>=hit.x2)continue;const px=Math.max(0,Math.min(pw-1,ix/geo.size*pw-.5)),x0=Math.floor(px),x1=Math.min(pw-1,x0+1),dx=px-x0;const v=(1-dy)*((1-dx)*mask[y0*pw+x0]+dx*mask[y0*pw+x1])+dy*((1-dx)*mask[y1*pw+x0]+dx*mask[y1*pw+x1]);if(v>logit)out[y*w+x]=255;}}return out;}
+
+
+/** Read ONNX ModelProto.graph.input type/shape without decoding weight tensors. */
+export function onnxInputShape(buffer,name){
+ const bytes=new Uint8Array(buffer);
+ function* fields(start,end){
+  let p=start;
+  function varint(){let v=0,m=1;for(let i=0;i<10&&p<end;i++){const b=bytes[p++];v+=(b&127)*m;if(!(b&128))return v;m*=128;}throw Error('Invalid ONNX varint');}
+  while(p<end){const tag=varint(),id=Math.floor(tag/8),wire=tag%8;if(!id)throw Error('Invalid ONNX field');if(wire===0){yield {id,value:varint()};continue;}let len;if(wire===2)len=varint();else if(wire===1)len=8;else if(wire===5)len=4;else throw Error('Unsupported ONNX wire type');const a=p,b=p+len;if(!Number.isSafeInteger(b)||b>end)throw Error('Truncated ONNX field');p=b;if(wire===2)yield {id,a,b};}
+ }
+ const sub=(f,id)=>f&&[...fields(f.a,f.b)].find(x=>x.id===id&&x.a!==undefined);
+ const graph=sub({a:0,b:bytes.length},7);if(!graph)throw Error('ONNX graph missing');
+ const decoder=new TextDecoder();
+ for(const f of fields(graph.a,graph.b)){
+  if(f.id!==11||f.a===undefined)continue;const n=sub(f,1);if(!n||decoder.decode(bytes.subarray(n.a,n.b))!==name)continue;
+  const tensor=sub(sub(f,2),1),shape=sub(tensor,2);if(!shape)throw Error('ONNX input tensor shape missing');
+  return [...fields(shape.a,shape.b)].filter(x=>x.id===1&&x.a!==undefined).map(d=>{const val=[...fields(d.a,d.b)].find(x=>x.id===1);return val&&Number.isSafeInteger(val.value)&&val.value>0?val.value:null;});
+ }
+ throw Error('ONNX input not found: '+name);
+}
+export function resolveInputSize(shape,selected){
+ if(shape.length!==4||(shape[0]!==null&&shape[0]!==1)||(shape[1]!==null&&shape[1]!==3))throw Error('Expected NCHW input [1,3,H,W]');
+ const h=shape[2],w=shape[3];if(h!==null&&w!==null&&h!==w)throw Error('Non-square model input not supported');
+ const fixed=h??w;const size=fixed??selected;if(!Number.isInteger(size)||size<32||size>2048)throw Error('Unsupported input size');
+ return {size,fixed:fixed!==null};
+}
