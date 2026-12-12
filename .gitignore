@@ -3,3 +3,5 @@ package-lock.json
 models/*.onnx
 *.pt
 .env
+
+models/*.tflite

@@ -18,3 +18,8 @@
 - Reuse model input array and restrict mask rasterization/blending to nail bounding boxes; cache masks when changing color.
 - Separate preprocessing, inference, decoding and render timing; reported max FPS excludes camera scheduling overhead.
 - Same fixed input resolution and model weights; acceleration and real mobile speed still require device verification.
+
+## V0.6 — Multi-engine studio
+- Add TFLite semantic adapter and independent connected-component masks; preserve YOLO reference.
+- Add responsive rose studio, model selector, timing dashboard, fixed-image benchmark (three samples, median).
+- Candidate TFLite weights not bundled; compatibility and actual latency pending real-device test. Connected nails may merge.
