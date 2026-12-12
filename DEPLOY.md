@@ -21,3 +21,6 @@ The application first tries vendor/ort, then jsDelivr for onnxruntime-web@1.20.1
 ## Local checks
 
 Run npm test, then npm start. For Docker: docker build -t shinera-ar . ; docker run --rm -p 8080:80 shinera-ar . (omit the trailing period in docker run). Verify /health and /. Real inference and mobile camera acceptance require an actual model and HTTPS device tests.
+
+## Performance experiment
+Auto mode requests WebGPU when an adapter is available, with WASM fallback. CPU mode uses up to four WASM threads if the document is cross-origin isolated. Change engine then reload the model. Check `crossOriginIsolated` in the browser console if only one thread is reported. Nginx sends COOP/COEP headers; do not strip them in a proxy. Runtime 1.20.1 files must match the JS bundle (including the JSEP WASM files for WebGPU). No model or storage changes required. Real device timings are required before claiming speed improvements.

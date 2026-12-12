@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {letterbox,iou,decode,rasterize,onnxInputShape,resolveInputSize} from './yolo.mjs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {letterbox,iou,decode,rasterize,onnxInputShape,resolveInputSize,maskBounds,chooseWasmThreads} from './yolo.mjs';
 const g=letterbox(80,40,80);
 function fixture(transpose=false){const rows=Array.from({length:10},()=>[0,0,0,0,0,0]);rows[0]=[40,40,40,30,.9,1];rows[1]=[40,40,40,30,.8,1];rows[2]=[12,40,8,8,.7,1];const data=transpose?rows.flat():Array.from({length:6},(_,c)=>rows.map(r=>r[c])).flat();return [{dims:transpose?[1,10,6]:[1,6,10],data:Float32Array.from(data)},{dims:[1,1,8,8],data:new Float32Array(64).fill(4)}];}
 test('letterbox rectangular source',()=>assert.deepEqual([g.rw,g.rh,g.x,g.y],[80,40,0,20]));
@@ -16,3 +16,6 @@ function modelFixture(dims){const shape=dims.flatMap(d=>field(1,d===null?field(2
 test('read fixed 768 input from ONNX protobuf',()=>{const shape=onnxInputShape(modelFixture([1,3,768,768]),'images');assert.deepEqual(shape,[1,3,768,768]);assert.deepEqual(resolveInputSize(shape,640),{size:768,fixed:true});});
 test('dynamic input permits selected size',()=>{const shape=onnxInputShape(modelFixture([1,3,null,null]),'images');assert.deepEqual(resolveInputSize(shape,416),{size:416,fixed:false});});
 test('reject incompatible shape and malformed model',()=>{assert.throws(()=>resolveInputSize([1,3,768,640],640));assert.throws(()=>resolveInputSize([1,1,640,640],640));assert.throws(()=>onnxInputShape(new Uint8Array([58,8,1]).buffer,'images'));});
+
+test('mask bounds match projected box and clamp',()=>{assert.deepEqual(maskBounds({x1:20,y1:25,x2:60,y2:55},g,80,40),{x0:20,x1:60,y0:5,y1:35});assert.deepEqual(maskBounds({x1:-4,y1:0,x2:100,y2:100},g,80,40),{x0:0,x1:80,y0:0,y1:40});});
+test('WASM threads require cross-origin isolation and are capped',()=>{assert.equal(chooseWasmThreads(false,8),1);assert.equal(chooseWasmThreads(true,8),4);assert.equal(chooseWasmThreads(true,2),1);assert.equal(chooseWasmThreads(true,undefined),1);});

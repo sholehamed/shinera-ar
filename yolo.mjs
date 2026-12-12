@@ -11,7 +11,7 @@ export function decode(pred,proto,geo,conf=.35,nms=.45){
  hits.sort((a,b)=>b.score-a.score);const keep=[];for(const h of hits.slice(0,300)){if(keep.every(k=>k.cls!==h.cls||iou(h,k)<=nms))keep.push(h);if(keep.length>=30)break;}
  return keep.map(h=>{const mask=new Float32Array(ph*pw);for(let k=0;k<m;k++){const v=h.coeff[k],offset=k*ph*pw;for(let j=0;j<mask.length;j++)mask[j]+=v*proto.data[offset+j];}return {...h,mask,ph,pw};});
 }
-export function rasterize(hit,geo,w,h,threshold=.5){const out=new Uint8ClampedArray(w*h),{mask,ph,pw}=hit,logit=Math.log(threshold/(1-threshold));for(let y=0;y<h;y++){const iy=geo.y+(y+.5)*geo.rh/h;if(iy<hit.y1||iy>=hit.y2)continue;const py=Math.max(0,Math.min(ph-1,iy/geo.size*ph-.5)),y0=Math.floor(py),y1=Math.min(ph-1,y0+1),dy=py-y0;for(let x=0;x<w;x++){const ix=geo.x+(x+.5)*geo.rw/w;if(ix<hit.x1||ix>=hit.x2)continue;const px=Math.max(0,Math.min(pw-1,ix/geo.size*pw-.5)),x0=Math.floor(px),x1=Math.min(pw-1,x0+1),dx=px-x0;const v=(1-dy)*((1-dx)*mask[y0*pw+x0]+dx*mask[y0*pw+x1])+dy*((1-dx)*mask[y1*pw+x0]+dx*mask[y1*pw+x1]);if(v>logit)out[y*w+x]=255;}}return out;}
+export function rasterize(hit,geo,w,h,threshold=.5){const out=new Uint8ClampedArray(w*h),{mask,ph,pw}=hit,logit=Math.log(threshold/(1-threshold)),bounds=maskBounds(hit,geo,w,h);for(let y=bounds.y0;y<bounds.y1;y++){const iy=geo.y+(y+.5)*geo.rh/h;if(iy<hit.y1||iy>=hit.y2)continue;const py=Math.max(0,Math.min(ph-1,iy/geo.size*ph-.5)),y0=Math.floor(py),y1=Math.min(ph-1,y0+1),dy=py-y0;for(let x=bounds.x0;x<bounds.x1;x++){const ix=geo.x+(x+.5)*geo.rw/w;if(ix<hit.x1||ix>=hit.x2)continue;const px=Math.max(0,Math.min(pw-1,ix/geo.size*pw-.5)),x0=Math.floor(px),x1=Math.min(pw-1,x0+1),dx=px-x0;const v=(1-dy)*((1-dx)*mask[y0*pw+x0]+dx*mask[y0*pw+x1])+dy*((1-dx)*mask[y1*pw+x0]+dx*mask[y1*pw+x1]);if(v>logit)out[y*w+x]=255;}}return out;}
 
 
 /** Read ONNX ModelProto.graph.input type/shape without decoding weight tensors. */
@@ -37,4 +37,13 @@ export function resolveInputSize(shape,selected){
  const h=shape[2],w=shape[3];if(h!==null&&w!==null&&h!==w)throw Error('Non-square model input not supported');
  const fixed=h??w;const size=fixed??selected;if(!Number.isInteger(size)||size<32||size>2048)throw Error('Unsupported input size');
  return {size,fixed:fixed!==null};
+}
+
+/** Bounds in source-pixel coordinates, matching the rasterizer's pixel-center clipping. */
+export function maskBounds(hit,geo,w,h){
+ const clip=(v,max)=>Math.max(0,Math.min(max,Math.ceil(v-.5)));
+ return {x0:clip((hit.x1-geo.x)*w/geo.rw,w),x1:clip((hit.x2-geo.x)*w/geo.rw,w),y0:clip((hit.y1-geo.y)*h/geo.rh,h),y1:clip((hit.y2-geo.y)*h/geo.rh,h)};
+}
+export function chooseWasmThreads(isolated,cores){
+ return isolated?Math.max(1,Math.min(4,Math.ceil((Number.isFinite(cores)&&cores>0?cores:1)/2))):1;
 }
