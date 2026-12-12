@@ -19,7 +19,27 @@ jobs:
       - name: Container smoke test
         run: |
           docker run -d --name ar-ci -p 8080:80 shinera-ar-ci
-          trap 'docker rm -f ar-ci' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:8080/health
+          cleanup() {
+            rc=$?
+            if [ "$rc" -ne 0 ]; then
+              docker logs ar-ci || true
+              docker inspect --format '{{json .State}}' ar-ci || true
+            fi
+            docker rm -f ar-ci || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if [ "$(curl --connect-timeout 2 --max-time 3 -fsS http://localhost:8080/health 2>/dev/null)" = "ok" ]; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Nginx did not become ready"
+            exit 1
+          fi
           curl -fsS http://localhost:8080/ | grep -q 'Shinera Nail YOLO Lab'
           curl -fsSI http://localhost:8080/app.mjs | grep -i 'content-type: application/javascript'
